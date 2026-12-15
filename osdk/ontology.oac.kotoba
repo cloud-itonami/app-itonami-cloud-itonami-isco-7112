@@ -1,0 +1,122 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-isco-7112
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.bricklayingsitecoordination.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-isco-7112")
+  (:iri-base "https://itonami.cloud/ns/bricklaying-site-coordination#")
+
+  (class :bricklaying-site-coordination/BricklayingCrew
+    (:extends [:kotoba/Resource])
+    (:implements [:bricklaying-site-coordination/DomainGovernedArtifact])
+    (:primary-key :bricklaying-site-coordination/entityId)
+    (:required [:bricklaying-site-coordination/entityId :bricklaying-site-coordination/crewName :bricklaying-site-coordination/memberCount :bricklaying-site-coordination/certificationLevel :bricklaying-site-coordination/activeSince :bricklaying-site-coordination/isActive])
+    (:invariant "Every decision must pass through the governor node before reaching :commit; hard holds cannot be bypassed by any downstream action.")
+    (:meaning "governor-gated state machine orchestrating the :intake -> :advise -> :govern -> :decide -> :commit pipeline with :request-approval and :hold"))
+
+  (class :bricklaying-site-coordination/JobSite
+    (:extends [:kotoba/Resource])
+    (:implements [:bricklaying-site-coordination/DomainGovernedArtifact])
+    (:primary-key :bricklaying-site-coordination/entityId)
+    (:required [:bricklaying-site-coordination/entityId :bricklaying-site-coordination/siteName :bricklaying-site-coordination/structuralRiskScore :bricklaying-site-coordination/workerSafetyRating :bricklaying-site-coordination/lastInspection :bricklaying-site-coordination/isOccupied])
+    (:invariant "The robot may propose supply orders but cannot fulfill them without a governor-approved decision in the audit ledger.")
+    (:meaning "autonomous logistics agent that manages crew/task records and material supply orders under governor oversight"))
+
+  (class :bricklaying-site-coordination/SupplyOrder
+    (:extends [:kotoba/Resource])
+    (:implements [:bricklaying-site-coordination/DomainGovernedArtifact])
+    (:primary-key :bricklaying-site-coordination/entityId)
+    (:required [:bricklaying-site-coordination/entityId :bricklaying-site-coordination/materialType :bricklaying-site-coordination/quantity :bricklaying-site-coordination/unitCost :bricklaying-site-coordination/orderedAt :bricklaying-site-coordination/isFulfilled])
+    (:invariant "Measurements must fall within the toleranceRange defined at creation time; out-of-tolerance results automatically trigger a :hold governor s")
+    (:meaning "physical-AI measurement subsystem that runs physics.edn solvers to assess load-bearing and mortar-cure compliance"))
+
+  (class :bricklaying-site-coordination/GovernorDecision
+    (:extends [:kotoba/Resource])
+    (:implements [:bricklaying-site-coordination/DomainGovernedArtifact])
+    (:primary-key :bricklaying-site-coordination/entityId)
+    (:required [:bricklaying-site-coordination/entityId :bricklaying-site-coordination/decisionState :bricklaying-site-coordination/confidenceScore :bricklaying-site-coordination/decidedAt :bricklaying-site-coordination/requiresApproval :bricklaying-site-coordination/isHardHold])
+    (:invariant "Entries are never modified or deleted; each entry carries a cryptographic reference to the preceding entry for chain integrity.")
+    (:meaning "immutable, append-only record of every governor decision, worker identity verification, and supply order lifecycle event"))
+
+  (class :bricklaying-site-coordination/WorkerIdentity
+    (:extends [:kotoba/Resource])
+    (:implements [:bricklaying-site-coordination/DomainGovernedArtifact])
+    (:primary-key :bricklaying-site-coordination/entityId)
+    (:required [:bricklaying-site-coordination/entityId :bricklaying-site-coordination/workerName :bricklaying-site-coordination/iscoCode :bricklaying-site-coordination/yearsOfService :bricklaying-site-coordination/verifiedAt :bricklaying-site-coordination/isVerified])
+    (:invariant "No crew may be activated without at least one verified WorkerIdentity bearing the ISCO-08 7112 code.")
+    (:meaning "validates that all crew and worker records conform to ISCO-08 7112 (Bricklayers and Related Workers) occupational standards"))
+
+  (class :bricklaying-site-coordination/PhysicsMeasurement
+    (:extends [:kotoba/Resource])
+    (:implements [:bricklaying-site-coordination/DomainGovernedArtifact])
+    (:primary-key :bricklaying-site-coordination/entityId)
+    (:required [:bricklaying-site-coordination/entityId :bricklaying-site-coordination/measurementType :bricklaying-site-coordination/measuredValue :bricklaying-site-coordination/toleranceRange :bricklaying-site-coordination/measuredAt :bricklaying-site-coordination/passesThreshold])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "A measurement record produced by the physical-AI bot probe (physai_measure.py) for structural quality assessment."))
+
+  (relation :bricklaying-site-coordination/crewAssignedToSite
+    (:from :bricklaying-site-coordination/BricklayingCrew)
+    (:to :bricklaying-site-coordination/JobSite)
+    (:foreign-key :bricklaying-site-coordination/entityId))
+
+  (relation :bricklaying-site-coordination/siteReceivesSupply
+    (:from :bricklaying-site-coordination/JobSite)
+    (:to :bricklaying-site-coordination/SupplyOrder)
+    (:foreign-key :bricklaying-site-coordination/entityId))
+
+  (relation :bricklaying-site-coordination/workerBelongsToCrew
+    (:from :bricklaying-site-coordination/WorkerIdentity)
+    (:to :bricklaying-site-coordination/BricklayingCrew)
+    (:foreign-key :bricklaying-site-coordination/entityId))
+
+  (relation :bricklaying-site-coordination/governorDecidedOnSite
+    (:from :bricklaying-site-coordination/GovernorDecision)
+    (:to :bricklaying-site-coordination/JobSite)
+    (:foreign-key :bricklaying-site-coordination/entityId))
+
+  (relation :bricklaying-site-coordination/measurementForSite
+    (:from :bricklaying-site-coordination/PhysicsMeasurement)
+    (:to :bricklaying-site-coordination/JobSite)
+    (:foreign-key :bricklaying-site-coordination/entityId))
+
+  (action :bricklaying-site-coordination/register-crew
+    (:target :bricklaying-site-coordination/BricklayingCrew)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Registers a new bricklaying crew with ISCO-08 7112 certification and activates it on the scheduling board."))
+
+  (action :bricklaying-site-coordination/assign-crew-to-site
+    (:target :bricklaying-site-coordination/BricklayingCrew)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Links a bricklaying crew to a specific job site for scheduling and supply coordination."))
+
+  (action :bricklaying-site-coordination/submit-supply-order
+    (:target :bricklaying-site-coordination/SupplyOrder)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Creates a new masonry material supply order and routes it through the logistics coordination robot."))
+
+  (action :bricklaying-site-coordination/record-governor-decision
+    (:target :bricklaying-site-coordination/GovernorDecision)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Appends an immutable audit-ledger entry capturing a governor-gated decision from the actor state graph."))
+
+  (action :bricklaying-site-coordination/verify-worker-identity
+    (:target :bricklaying-site-coordination/WorkerIdentity)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Runs the identity.mjs verification pipeline to confirm a worker's ISCO-08 7112 credentials."))
+
+  (action :bricklaying-site-coordination/log-physics-measurement
+    (:target :bricklaying-site-coordination/PhysicsMeasurement)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Records a structural quality measurement from the physical-AI bot probe against a job site."))
+
+)
